@@ -2,13 +2,20 @@ import { useState } from 'react';
 import { JobProvider, useJob } from './context/JobContext';
 import Sidebar from './components/layout/Sidebar';
 import Header from './components/layout/Header';
+import NewJobModal from './components/common/NewJobModal';
 import Dashboard from './pages/Dashboard';
 import DataImport from './pages/DataImport';
 import PhotoMatching from './pages/PhotoMatching';
+import TemplateLibrary from './pages/TemplateLibrary';
 import ModulePlaceholder from './pages/ModulePlaceholder';
 
 function AppShell() {
-  const { activePage } = useJob();
+  const {
+    activePage,
+    isNewJobModalOpen,
+    closeNewJobModal,
+    createAndStartJob,
+  } = useJob();
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const renderPage = () => {
@@ -19,6 +26,8 @@ function AppShell() {
         return <DataImport />;
       case 'photos':
         return <PhotoMatching />;
+      case 'templates':
+        return <TemplateLibrary />;
       default:
         return <ModulePlaceholder pageId={activePage} />;
     }
@@ -35,6 +44,12 @@ function AppShell() {
           <div className="mx-auto max-w-7xl">{renderPage()}</div>
         </main>
       </div>
+
+      <NewJobModal
+        isOpen={isNewJobModalOpen}
+        onClose={closeNewJobModal}
+        onConfirm={createAndStartJob}
+      />
     </div>
   );
 }

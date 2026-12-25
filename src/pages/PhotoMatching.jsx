@@ -47,6 +47,9 @@ export default function PhotoMatching() {
   const [pickerStudentRowId, setPickerStudentRowId] = useState(null);
   const [pickerSearch, setPickerSearch] = useState('');
 
+  // Full-size photo preview modal state
+  const [previewPhotoEntry, setPreviewPhotoEntry] = useState(null); // { student, photo }
+
   // Excel mapping state
   const [mappingSheet, setMappingSheet] = useState(null);
   const [mappingCols, setMappingCols] = useState({ studentIdCol: '', photoFileCol: '' });
@@ -609,11 +612,18 @@ export default function PhotoMatching() {
                     <tr key={rec._rowId} className="hover:bg-slate-50/70">
                       <td className="px-4 py-2.5">
                         {photo?.objectUrl ? (
-                          <img
-                            src={photo.objectUrl}
-                            alt={rec.fullName}
-                            className="h-12 w-10 rounded border border-slate-200 object-cover"
-                          />
+                          <button
+                            type="button"
+                            onClick={() => setPreviewPhotoEntry({ student: rec, photo })}
+                            title="Click to view full-size photo"
+                            className="group relative block overflow-hidden rounded border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                          >
+                            <img
+                              src={photo.objectUrl}
+                              alt={rec.fullName}
+                              className="h-12 w-10 object-cover transition-transform group-hover:scale-105"
+                            />
+                          </button>
                         ) : (
                           <div className="flex h-12 w-10 items-center justify-center rounded border border-dashed border-slate-300 bg-slate-50 text-slate-400">
                             <ImageIcon className="h-4 w-4" />
@@ -723,6 +733,50 @@ export default function PhotoMatching() {
           </button>
         </div>
       </section>
+
+      {/* Full-Size Photo Preview Modal */}
+      {previewPhotoEntry && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-xl bg-white shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+              <div>
+                <h3 className="text-sm font-semibold text-slate-900">
+                  {previewPhotoEntry.student.fullName}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Student ID: {previewPhotoEntry.student.studentId} • {previewPhotoEntry.photo.fileName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewPhotoEntry(null)}
+                className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                aria-label="Close photo preview"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="flex flex-1 items-center justify-center overflow-auto bg-slate-100 p-6">
+              <img
+                src={previewPhotoEntry.photo.objectUrl}
+                alt={`${previewPhotoEntry.student.fullName} (${previewPhotoEntry.student.studentId})`}
+                className="max-h-[65vh] w-auto max-w-full rounded-lg border border-slate-200 bg-white object-contain shadow-xs"
+              />
+            </div>
+
+            <div className="flex justify-end border-t border-slate-200 bg-slate-50 px-5 py-3">
+              <button
+                type="button"
+                onClick={() => setPreviewPhotoEntry(null)}
+                className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Manual Photo Picker Modal */}
       {pickerStudent && (

@@ -8,30 +8,56 @@ import {
   Clock,
   ArrowRight,
   CheckCircle2,
+  Play,
+  Trash2,
+  FolderOpen,
+  AlertCircle,
 } from 'lucide-react';
 import { useJob } from '../context/JobContext';
+import { NAV_ITEMS } from '../navigation';
+
+function getStageLabel(pageId) {
+  const found = NAV_ITEMS.find((n) => n.id === pageId);
+  return found ? found.label : 'Data Import';
+}
+
+function formatDateTime(iso) {
+  if (!iso) return 'Just now';
+  try {
+    return new Date(iso).toLocaleString([], {
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return iso;
+  }
+}
 
 export default function Dashboard() {
   const {
+    jobId,
     jobName,
     records,
     photos,
     templates,
+    savedJobs,
     recentActivity,
     stats,
-    startNewJob,
+    saveError,
+    openNewJobModal,
+    resumeJob,
+    removeJob,
     setActivePage,
   } = useJob();
 
-  const [newJobTitle, setNewJobTitle] = useState('');
+  const [deleteConfirmJobId, setDeleteConfirmJobId] = useState(null);
 
   const matchedCount = records.filter((r) => Boolean(r.photoId)).length;
 
-  const handleStartJob = (e) => {
-    e.preventDefault();
-    startNewJob(newJobTitle);
-    setNewJobTitle('');
-  };
+  const inProgressJobs = savedJobs.filter((j) => j.status !== 'completed');
+  const completedJobs = savedJobs.filter((j) => j.status === 'completed');
 
   const statCards = [
     {
@@ -43,7 +69,7 @@ export default function Dashboard() {
     {
       label: 'Matched Photos',
       value: matchedCount,
-      helper: `${photos.length} uploaded in session`,
+      helper: `${photos.length} uploaded in active job`,
       icon: Images,
     },
     {
@@ -55,7 +81,7 @@ export default function Dashboard() {
     {
       label: 'Cards Generated',
       value: stats.cardsGenerated,
-      helper: `${stats.pdfsExported} PDF exports this session`,
+      helper: `${stats.pdfsExported} PDF exports`,
       icon: Printer,
     },
   ];
@@ -68,35 +94,122 @@ export default function Dashboard() {
     { id: 'generate', step: '5', title: 'Export Print-Ready PDFs', detail: 'Generate single cards or multi-card print sheets' },
   ];
 
+  const renderJobRow = (job) => {
+    const totalRecs = (job.records || []).length;
+    const matchedRecs = (job.records || []).filter((r) => Boolean(r.photoId)).length;
+    const isActive = job.id === jobId;
+
+    return (
+      <div
+        key={job.id}
+        className={`rounded-lg border p-4 transition-colors ${
+          isActive ? 'border-blue-300 bg-blue-50/40' : 'border-slate-200 bg-white'
+        }`}
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="truncate text-sm font-semibold text-slate-900">
+                {job.jobName}
+              </p>
+              {isActive && (
+                <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-medium text-blue-700">
+                  Active
+                </span>
+              )}
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                {getStageLabel(job.activePage)}
+              </span>
+            </div>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
+              <span>{totalRecs} records</span>
+              <span>•</span>
+              <span>
+                Photos: {matchedRecs}/{totalRecs} matched
+              </span>
+              <span>•</span>
+              <span>Updated {formatDateTime(job.updatedAt)}</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => resumeJob(job.id)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-700"
+            >
+              <Play className="h-3.5 w-3.5" />
+              <span>Resume</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleteConfirmJobId(job.id)}
+              title="Delete Job"
+              className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-400 hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {deleteConfirmJobId === job.id && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-900">
+            <span className="font-medium">
+              Permanently delete &ldquo;{job.jobName}&rdquo; and its saved photos?
+            </span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  await removeJob(job.id);
+                  setDeleteConfirmJobId(null);
+                }}
+                className="rounded bg-red-600 px-2.5 py-1 font-medium text-white hover:bg-red-700"
+              >
+                Confirm Delete
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmJobId(null)}
+                className="rounded border border-red-200 bg-white px-2.5 py-1 font-medium text-red-700"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-6">
+      {saveError && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+          <span>{saveError}</span>
+        </div>
+      )}
+
       {/* Start New Job Banner */}
       <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">
               Start a New ID Card Production Job
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Import a student or employee spreadsheet, match photographs, apply a front/back template, and export print-ready PDFs.
+              Create a named job to import records, match photographs, apply a template, and export print-ready PDFs. Progress is saved automatically in your browser.
             </p>
           </div>
-          <form onSubmit={handleStartJob} className="flex flex-col gap-2 sm:flex-row">
-            <input
-              type="text"
-              value={newJobTitle}
-              onChange={(e) => setNewJobTitle(e.target.value)}
-              placeholder="e.g., St. Mary School 2026"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:outline-none sm:w-64"
-            />
-            <button
-              type="submit"
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700"
-            >
-              <PlusCircle className="h-4 w-4" />
-              <span>Start Job</span>
-            </button>
-          </form>
+          <button
+            type="button"
+            onClick={openNewJobModal}
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-700"
+          >
+            <PlusCircle className="h-4 w-4" />
+            <span>New Job</span>
+          </button>
         </div>
       </section>
 
@@ -118,6 +231,38 @@ export default function Dashboard() {
             </div>
           );
         })}
+      </section>
+
+      {/* In Progress Jobs */}
+      <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <FolderOpen className="h-4 w-4 text-blue-600" />
+            <h3 className="text-base font-semibold text-slate-900">
+              In Progress Jobs ({inProgressJobs.length})
+            </h3>
+          </div>
+        </div>
+
+        {inProgressJobs.length === 0 ? (
+          <div className="mt-4 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+            <p className="text-sm font-medium text-slate-700">No saved jobs in progress</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Click &ldquo;New Job&rdquo; above to create your first ID card batch.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-4 space-y-3">{inProgressJobs.map(renderJobRow)}</div>
+        )}
+
+        {completedJobs.length > 0 && (
+          <div className="mt-6 border-t border-slate-100 pt-5">
+            <h4 className="mb-3 text-sm font-semibold text-slate-800">
+              Completed Jobs ({completedJobs.length})
+            </h4>
+            <div className="space-y-3">{completedJobs.map(renderJobRow)}</div>
+          </div>
+        )}
       </section>
 
       {/* Main Two-Column Grid */}
@@ -167,10 +312,10 @@ export default function Dashboard() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => setActivePage('editor')}
+                      onClick={() => setActivePage('templates')}
                       className="text-xs font-medium text-blue-600 hover:text-blue-700"
                     >
-                      Edit
+                      View
                     </button>
                   </div>
                 ))}
@@ -214,7 +359,7 @@ export default function Dashboard() {
 
           {recentActivity.length === 0 ? (
             <div className="mt-4 rounded-lg bg-slate-50 p-4 text-xs text-slate-500">
-              No activity recorded in this session yet. Start a new job or open a module to begin.
+              No activity recorded in this session yet. Create or resume a job to begin.
             </div>
           ) : (
             <ul className="mt-4 space-y-3">

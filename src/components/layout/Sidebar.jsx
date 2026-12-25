@@ -95,7 +95,7 @@ export default function Sidebar({ isOpen, onClose }) {
           <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
             <p className="font-medium text-slate-800">Local Browser Mode</p>
             <p className="mt-1 leading-relaxed">
-              Records &amp; photos stay in memory only. Templates are saved locally in IndexedDB.
+              Jobs &amp; templates are stored locally in your browser via IndexedDB. Nothing is uploaded.
             </p>
           </div>
         </div>
