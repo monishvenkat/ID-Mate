@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { getAllTemplates, getSettings, DEFAULT_SETTINGS } from '../db/templateDb';
+import { revokePhotoUrls } from '../utils/photoMatcher';
 
 const JobContext = createContext(null);
 
@@ -15,6 +16,8 @@ export function JobProvider({ children }) {
   const [columnMappings, setColumnMappings] = useState({});
   const [dataApproved, setDataApproved] = useState(false);
   const [photos, setPhotos] = useState([]);
+  const [invalidPhotoFiles, setInvalidPhotoFiles] = useState([]);
+  const [photosApproved, setPhotosApproved] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState(null);
   const [templates, setTemplates] = useState([]);
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
@@ -60,7 +63,12 @@ export function JobProvider({ children }) {
     setRecords([]);
     setColumnMappings({});
     setDataApproved(false);
-    setPhotos([]);
+    setPhotos((prev) => {
+      revokePhotoUrls(prev);
+      return [];
+    });
+    setInvalidPhotoFiles([]);
+    setPhotosApproved(false);
     addActivity(`Started new job: ${trimmed}`, 'success');
     setActivePage('import');
   }, [addActivity]);
@@ -80,6 +88,10 @@ export function JobProvider({ children }) {
     setDataApproved,
     photos,
     setPhotos,
+    invalidPhotoFiles,
+    setInvalidPhotoFiles,
+    photosApproved,
+    setPhotosApproved,
     selectedTemplateId,
     setSelectedTemplateId,
     templates,

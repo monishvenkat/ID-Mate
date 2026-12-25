@@ -4,6 +4,7 @@ import Sidebar from './components/layout/Sidebar';
 import Header from './components/layout/Header';
 import Dashboard from './pages/Dashboard';
 import DataImport from './pages/DataImport';
+import PhotoMatching from './pages/PhotoMatching';
 import ModulePlaceholder from './pages/ModulePlaceholder';
 
 function AppShell() {
@@ -16,6 +17,8 @@ function AppShell() {
         return <Dashboard />;
       case 'import':
         return <DataImport />;
+      case 'photos':
+        return <PhotoMatching />;
       default:
         return <ModulePlaceholder pageId={activePage} />;
     }
